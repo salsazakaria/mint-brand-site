@@ -51,92 +51,86 @@
     });
   });
 
-  /* ---- shared canvas helper: DPR sizing, pause off-screen, follow reduced motion ---- */
-  function field(canvas, { setup, draw, still }) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const state = { w: 0, h: 0, mx: -1e4, my: -1e4, visible: false, raf: 0 };
-    const resize = () => {
-      const r = canvas.getBoundingClientRect();
-      const dpr = Math.min(devicePixelRatio || 1, 2);
-      state.w = r.width; state.h = r.height;
-      canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      setup(state);
-      if (reduce.matches || !state.visible) still(ctx, state);
+  /* ---- from mint-v3 assets/js/main.js ---- */
+  const CLAUDE_URL = '#';
+  const AGENT_PROMPT = (agent) =>
+    `Connect Mint (https://mint.gg) to ${agent} using the Mint MCP server. ` +
+    `Setup guide: https://docs.mint.gg/integrations/mcp`;
+
+  /* ---------- footer language menu ----------
+     Click toggles; outside click or Escape closes and returns focus to the trigger. */
+  function initLangMenu() {
+    const root = document.querySelector('[data-lang]');
+    if (!root) return;
+    const trigger = root.querySelector('[data-lang-trigger]');
+    const menu = root.querySelector('[data-lang-menu]');
+    const set = (open) => {
+      root.classList.toggle('is-open', open);
+      trigger.setAttribute('aria-expanded', String(open));
+      if (open) {
+        menu.removeAttribute('inert');
+        const cur = menu.querySelector('[aria-current]');
+        if (cur) cur.scrollIntoView({ block: 'nearest' });
+      } else menu.setAttribute('inert', '');
     };
-    const loop = () => { draw(ctx, state); state.raf = requestAnimationFrame(loop); };
-    const start = () => { if (!state.raf && state.visible && !reduce.matches) loop(); };
-    const stop = () => { cancelAnimationFrame(state.raf); state.raf = 0; };
-    new ResizeObserver(resize).observe(canvas);
-    new IntersectionObserver(([e]) => { state.visible = e.isIntersecting; state.visible ? start() : stop(); }).observe(canvas);
-    const host = canvas.parentElement;
-    host.addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); state.mx = e.clientX - r.left; state.my = e.clientY - r.top; });
-    host.addEventListener('pointerleave', () => { state.mx = state.my = -1e4; });
-    reduce.addEventListener('change', () => { if (reduce.matches) { stop(); still(ctx, state); } else start(); });
+    trigger.addEventListener('click', (e) => { e.stopPropagation(); set(!root.classList.contains('is-open')); });
+    document.addEventListener('click', (e) => { if (!root.contains(e.target)) set(false); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && root.classList.contains('is-open')) { set(false); trigger.focus(); }
+    });
   }
 
-  /* ---- M field: pixels swarm into the Mint m as the cursor nears (closing CTA) ---- */
-  const M_CELLS = [[0,0],[0,1],[0,2],[0,3],[1,0],[2,1],[2,2],[2,3],[3,0],[4,1],[4,2],[4,3]]; // the 5×4 mark
-  field(document.querySelector('[data-m-field]'), {
-    setup(s) {
-      const sub = 4;                                     // each mark square = 4×4 small pixels
-      const px = Math.max(6, Math.min(12, Math.floor(s.h / 28)));
-      const cell = px * sub;
-      const ox = s.w > 900 ? s.w - 5 * cell - Math.max(48, (s.w - 1280) / 2 + 48) : (s.w - 5 * cell) / 2;
-      const oy = (s.h - 4 * cell) / 2;
-      s.px = px; s.cx = ox + 2.5 * cell; s.cy = oy + 2 * cell;
-      s.pts = [];
-      for (const [c, r] of M_CELLS) for (let i = 0; i < sub; i++) for (let j = 0; j < sub; j++) {
-        const tx = ox + c * cell + i * px, ty = oy + r * cell + j * px;
-        const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * Math.max(s.w, s.h) * 0.5;
-        const hx = s.cx + Math.cos(a) * d, hy = s.cy + Math.sin(a) * d * 0.6;
-        s.pts.push({ tx, ty, hx, hy, x: hx, y: hy });
-      }
-      s.pull = 0;
-    },
-    draw(ctx, s) {
-      const dist = Math.hypot(s.mx - s.cx, s.my - s.cy);
-      const target = Math.max(0, Math.min(1, 1 - (dist - 80) / 520));
-      s.pull += (target - s.pull) * 0.06;
-      ctx.clearRect(0, 0, s.w, s.h);
-      const g = Math.round(0x5c + (0xff - 0x5c) * s.pull);
-      ctx.fillStyle = `rgb(${g},${g},${g})`;
-      for (const p of s.pts) {
-        const gx = p.hx + (p.tx - p.hx) * s.pull, gy = p.hy + (p.ty - p.hy) * s.pull;
-        p.x += (gx - p.x) * 0.12; p.y += (gy - p.y) * 0.12;
-        ctx.fillRect(Math.round(p.x), Math.round(p.y), s.px - 1, s.px - 1);
-      }
-    },
-    still(ctx, s) {                                     // reduced motion: mark drawn once, fully formed
-      ctx.clearRect(0, 0, s.w, s.h);
-      ctx.fillStyle = '#ffffff';
-      for (const p of s.pts) { p.x = p.tx; p.y = p.ty; ctx.fillRect(p.tx, p.ty, s.px - 1, s.px - 1); }
-      s.pull = 1;
-    },
-  });
+  /* ---------- agent setup tooltip ----------
+     Any [data-agent-setup="Name"] (top agent bar, footer agent symbols):
+     click copies that agent's setup prompt and shows a small tooltip next to
+     what was clicked: "Setup prompt copied / Paste it into Name to connect Mint".
+     Claude connects through its connector dialog instead, so it says that. */
+  function initAgentSetup() {
+    const els = document.querySelectorAll('[data-agent-setup]');
+    if (!els.length) return;
+    const tip = document.createElement('div');
+    tip.className = 'setup-tip';
+    tip.setAttribute('role', 'status');
+    tip.setAttribute('aria-live', 'polite');
+    document.body.appendChild(tip);
+    let hideT = 0;
 
-  /* ---- Pixel field: faint 8px grid that lights up around the cursor (footer) ---- */
-  field(document.querySelector('[data-pixel-field]'), {
-    setup(s) { s.cols = Math.ceil(s.w / 8); s.rows = Math.ceil(s.h / 8); s.heat = new Float32Array(s.cols * s.rows); },
-    draw(ctx, s) {
-      ctx.clearRect(0, 0, s.w, s.h);
-      const R = 90;
-      for (let y = 0; y < s.rows; y++) for (let x = 0; x < s.cols; x++) {
-        const i = y * s.cols + x, cx = x * 8 + 4, cy = y * 8 + 4;
-        const d = Math.hypot(cx - s.mx, cy - s.my);
-        const t = d < R ? 1 - d / R : 0;
-        s.heat[i] = Math.max(t, s.heat[i] * 0.94);
-        const a = 0.035 + s.heat[i] * 0.22;
-        if (a < 0.04 && (x + y) % 2) continue;
-        ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
-        ctx.fillRect(x * 8 + 2, y * 8 + 2, 4, 4);
+    const TICK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+    const show = (el, title, body, tick) => {
+      tip.innerHTML = `<span class="setup-tip-title">${tick ? TICK : ''}${title}</span><span class="setup-tip-body">${body}</span>`;
+      tip.classList.remove('is-on', 'is-above');
+      const r = el.getBoundingClientRect();
+      const tw = tip.offsetWidth, th = tip.offsetHeight, gap = 10;
+      const above = r.bottom + gap + th > innerHeight - 8;          // near the bottom (footer): open upward
+      let x = r.left + r.width / 2 - tw / 2;
+      x = Math.max(12, Math.min(innerWidth - tw - 12, x));
+      const y = above ? r.top - gap - th : r.bottom + gap;
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+      tip.style.setProperty('--ax', (r.left + r.width / 2 - x) + 'px');   // arrow under / over the item
+      tip.classList.toggle('is-above', above);
+      requestAnimationFrame(() => tip.classList.add('is-on'));
+      clearTimeout(hideT);
+      hideT = setTimeout(() => tip.classList.remove('is-on'), 3200);
+    };
+
+    els.forEach((el) => el.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const agent = el.dataset.agentSetup;
+      if (agent === 'Claude') {
+        if (CLAUDE_URL !== '#') window.open(CLAUDE_URL, '_blank', 'noopener');
+        show(el, 'Add Mint to Claude', 'Add Mint as a custom connector in Claude, then connect your Mint account.');
+        return;
       }
-    },
-    still(ctx, s) {                                     // reduced motion: idle grid only
-      ctx.clearRect(0, 0, s.w, s.h);
-      ctx.fillStyle = 'rgba(255,255,255,0.035)';
-      for (let y = 0; y < s.rows; y++) for (let x = (y % 2); x < s.cols; x += 2) ctx.fillRect(x * 8 + 2, y * 8 + 2, 4, 4);
-    },
-  });
+      let copied = true;
+      try { await navigator.clipboard.writeText(AGENT_PROMPT(agent)); } catch (_) { copied = false; }
+      show(el, copied ? 'Setup prompt copied' : 'Copy the setup prompt',
+        copied ? `Paste it into ${agent} to connect Mint.` : `Couldn’t copy here. Open the setup guide on docs.mint.gg to connect ${agent}.`, copied);
+    }));
+    addEventListener('scroll', () => tip.classList.remove('is-on'), { passive: true });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.classList.remove('is-on'); });
+  }
+
+  initLangMenu();
+  initAgentSetup();
 })();

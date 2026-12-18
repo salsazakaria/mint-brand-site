@@ -10,7 +10,9 @@ A static site with no build step. Open `index.html`, or serve the folder (`pytho
 - `css/tokens.css`: the Mint Design System tokens (generated from `tokens.json`)
 - `css/components.css`: the system's component CSS (Button, Card, FAQ, nav, live dot…), copied from its `bundle.css`
 - `css/site.css`: page layout, using only tokens
-- `js/site.js`: reveal, drawer, copy-a-colour, the M field and pixel field (each with a reduced-motion version)
+- `css/tailwind.build.css`: mint-v3's compiled Tailwind, for the closing section and footer copied from mint-v3
+- `js/site.js`: reveal, drawer, copy-a-colour, plus the footer language menu and agent setup tooltip from mint-v3
+- `js/m-field.js`, `js/pixel-field.js`, `js/dither.js`: copied unchanged from mint-v3 (closing M swarm, footer pixel grid, dither reveal)
 - `fonts/`: Geist 400/500/600 and Geist Mono 400 (OFL)
 - `assets/`: the real logo files, share image and imagery
 - `downloads/mint-brand-kit.zip`: the three logo SVGs and the share image

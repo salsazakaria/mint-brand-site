@@ -2,8 +2,10 @@
    Copied verbatim from mint-v3 assets/css/styles.css (blocks named below),
    plus a small .ds-* layout helper set used only by the previews.
    Colours are literal hex, as on the site; see tokens.json for their names. */
-
 :root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+
+@layer base {
+
 html { background: #090909; color-scheme: dark; -webkit-font-smoothing: antialiased; }
 body { margin: 0; background: #090909; color: #858585; font-family: var(--font-sans, "Geist", system-ui, sans-serif);
   font-size: 15px; line-height: 24px; letter-spacing: 0.01em; font-feature-settings: 'ss01' 1, 'cv11' 1; }
@@ -11,8 +13,9 @@ h1, h2, h3 { letter-spacing: -0.04em; font-weight: 400; color: #fff; margin: 0; 
 p { margin: 0; }
 button, input { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; }
 a { color: inherit; text-decoration: none; }
+}
 
-
+@layer components {
 /* ---- buttons (styles.css: buttons) ---- */
 .btn {
   display: inline-flex;
@@ -46,6 +49,7 @@ a { color: inherit; text-decoration: none; }
 .link-arrow { display: inline-flex; align-items: center; gap: 0.5rem; color: #fff; transition: opacity 150ms ease; }
 .link-arrow:hover { opacity: 0.75; }
 .link-arrow .ring {
+  box-shadow: none; /* Tailwind also has a .ring utility */
   display: inline-grid; place-items: center;
   width: 1.5rem; height: 1.5rem; border-radius: 9999px;
   border: 1px solid #2a2a2a;
@@ -205,4 +209,4 @@ details > summary::-webkit-details-marker { display: none; }
   .dot-live::after { animation: none; }
   .btn svg, .btn:hover svg { transition: none; transform: none; }
 }
-
+}
